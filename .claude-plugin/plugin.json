@@ -1,6 +1,6 @@
 {
   "name": "vm-serial-shell",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Run commands in, read logs from and copy files into or out of Windows VMs (WinPE/WinRE or full Windows) over an emulated serial port, for Parallels Desktop and QEMU, without network, shares or guest tools.",
   "author": { "name": "kr4uzi", "url": "https://github.com/kr4uzi" },
   "homepage": "https://github.com/kr4uzi/vm-serial-shell",
