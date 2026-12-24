@@ -79,7 +79,7 @@ Behaviour worth knowing:
 | --- | --- | --- | --- |
 | QEMU 11.1 (hvf), WinRE 11 | 150-170 KB/s | ~12 KB/s (QEMU's 16550 feeds a guest about one FIFO-full at a time) | 37-57 s (from a FAT disk) |
 | QEMU, Windows 10 (task) | ~120 KB/s | ~12 KB/s | 30 s |
-| Parallels, WinRE 11 | see "Parallels" below | | |
+| Parallels Desktop 19.4, WinRE 11 | ~52 KB/s | ~63 KB/s | 43 s (from an ISO) |
 
 So for QEMU, fetching logs is fast, but don't push big files: put them on a second disk or ISO instead.
 
