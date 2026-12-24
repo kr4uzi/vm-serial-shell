@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install mingw-w64
         run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
       - name: Host tests (vmsh.py)
@@ -25,7 +25,7 @@ jobs:
           cp dist/x64/pesh.exe release/pesh-x64.exe
           cp dist/x86/pesh.exe release/pesh-x86.exe
           (cd release && sha256sum pesh-x64.exe pesh-x86.exe > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: pesh
           path: release/
