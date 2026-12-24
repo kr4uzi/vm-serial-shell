@@ -1,27 +1,44 @@
 #include "ports.hpp"
 #include "winutil.hpp"
+#include <cfgmgr32.h>
+#include <setupapi.h>
 #include <algorithm>
+#include <cstring>
 #include <set>
 #include <vector>
 
 namespace pesh {
+	namespace {
+		// GUID_DEVCLASS_PORTS (devguid.h), defined here so that no GUID library is needed
+		constexpr GUID ports_class = { 0x4d36e978, 0xe325, 0x11ce, { 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+
+		// the COM name for a port that serial.sys runs without one: a DOS device name (\GLOBAL??\COMn, since pesh
+		// runs as SYSTEM) for the port's physical device object; an open goes to the top of its device stack, to
+		// serial.sys. No restart of the device: in WinPE 3.x (Windows 7) a restarted serial port does not come back
+		// (problem 38, "a previous instance of the driver is still in memory") until the next boot.
+		void link(HDEVINFO set, SP_DEVINFO_DATA& device, const std::string& name)
+		{
+			wchar_t pdo[MAX_PATH];
+			if (SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_PHYSICAL_DEVICE_OBJECT_NAME, nullptr,
+			                                      reinterpret_cast<BYTE*>(pdo), sizeof pdo, nullptr))
+				DefineDosDeviceW(DDD_RAW_TARGET_PATH, widen(name).c_str(), pdo);
+		}
+	}
+
 	void name_ports()
 	{
-		auto pnputil = system_dir() + L"\\pnputil.exe";
-		auto devices = capture(pnputil, L"pnputil.exe /enum-devices /class Ports");
-		std::vector<std::string> ids;
-		size_t at = 0;
-		while ((at = devices.find("Instance ID:", at)) != std::string::npos) {
-			at += 12;
-			auto begin = devices.find_first_not_of(" \t", at);
-			if (begin == std::string::npos)
-				break;
-			auto end = devices.find_first_of("\r\n", begin);
-			auto id = devices.substr(begin, end - begin);
-			if (id.find("PNP040") == std::string::npos)  // PNP0400/PNP0401: printer ports
-				ids.push_back(id);
+		HDEVINFO set = SetupDiGetClassDevsW(&ports_class, nullptr, nullptr, DIGCF_PRESENT);
+		if (set == INVALID_HANDLE_VALUE)
+			return;
+		std::vector<std::pair<std::string, SP_DEVINFO_DATA>> ports;  // instance ID, device
+		SP_DEVINFO_DATA device{};
+		device.cbSize = sizeof device;
+		for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &device); ++i) {
+			char id[MAX_DEVICE_ID_LEN];
+			if (SetupDiGetDeviceInstanceIdA(set, &device, id, sizeof id, nullptr) && !strstr(id, "PNP040"))  // PNP0400/PNP0401: printer ports
+				ports.emplace_back(id, device);
 		}
-		std::sort(ids.begin(), ids.end());
+		std::sort(ports.begin(), ports.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
 		auto key_of = [](const std::string& id) { return "SYSTEM\\CurrentControlSet\\Enum\\" + id + "\\Device Parameters"; };
 		auto value = [](const std::string& key, const char* name) {
@@ -29,19 +46,19 @@ namespace pesh {
 			DWORD size = sizeof text;
 			return RegGetValueA(HKEY_LOCAL_MACHINE, key.c_str(), name, RRF_RT_REG_SZ, nullptr, text, &size) == ERROR_SUCCESS ? std::string(text) : std::string();
 		};
-		// ports that have a name keep it and are left alone: restarting a device breaks the handles open on it
+		// ports that have a name keep it and are left alone
 		std::set<std::string> used;
-		std::vector<std::string> unnamed;
-		for (const auto& id : ids) {
-			auto name = value(key_of(id), "PortName");
+		std::vector<std::pair<std::string, SP_DEVINFO_DATA>*> unnamed;
+		for (auto& port : ports) {
+			auto name = value(key_of(port.first), "PortName");
 			if (name.empty())
-				unnamed.push_back(id);
+				unnamed.push_back(&port);
 			else
 				used.insert(name);
 		}
 		int next = 1;
-		for (const auto& id : unnamed) {
-			auto key = key_of(id);
+		for (auto* port : unnamed) {
+			auto key = key_of(port->first);
 			auto name = value(key, "DosDeviceName");
 			if (name.empty() || used.count(name)) {
 				while (used.count("COM" + std::to_string(next)))
@@ -50,8 +67,9 @@ namespace pesh {
 			}
 			used.insert(name);
 			RegSetKeyValueA(HKEY_LOCAL_MACHINE, key.c_str(), "PortName", REG_SZ, name.c_str(), static_cast<DWORD>(name.size() + 1));
-			capture(pnputil, L"pnputil.exe /restart-device \"" + widen(id) + L"\"");
+			link(set, port->second, name);
 		}
+		SetupDiDestroyDeviceInfoList(set);
 	}
 
 	HANDLE open_port(const std::string& name)

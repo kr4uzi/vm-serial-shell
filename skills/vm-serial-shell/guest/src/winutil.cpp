@@ -26,33 +26,4 @@ namespace pesh {
 		RegCloseKey(key);
 		return true;
 	}
-
-	std::string capture(const std::wstring& program, std::wstring command_line)
-	{
-		SECURITY_ATTRIBUTES inherit{ sizeof inherit, nullptr, TRUE };
-		HANDLE read_raw, write_raw;
-		if (!CreatePipe(&read_raw, &write_raw, &inherit, 0))
-			return {};
-		Handle read_end(read_raw), write_end(write_raw);
-		SetHandleInformation(read_end.get(), HANDLE_FLAG_INHERIT, 0);
-		STARTUPINFOW startup{};
-		startup.cb = sizeof startup;
-		startup.dwFlags = STARTF_USESTDHANDLES;
-		startup.hStdOutput = write_end.get();
-		startup.hStdError = write_end.get();
-		PROCESS_INFORMATION info{};
-		auto started = CreateProcessW(program.c_str(), command_line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-		                              nullptr, nullptr, &startup, &info);
-		write_end.reset();
-		if (!started)
-			return {};
-		Handle process(info.hProcess), thread(info.hThread);
-		std::string out;
-		char buffer[4096];
-		DWORD read = 0;
-		while (ReadFile(read_end.get(), buffer, sizeof buffer, &read, nullptr) && read)
-			out.append(buffer, read);
-		WaitForSingleObject(process.get(), INFINITE);
-		return out;
-	}
 }

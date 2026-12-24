@@ -93,17 +93,37 @@ namespace pesh {
 		startup.hStdInput = input.get();
 		startup.hStdOutput = write_end.get();
 		startup.hStdError = write_end.get();
-		PROCESS_INFORMATION info{};
 		auto cmd = system_dir() + L"\\cmd.exe";
 		auto line = L"cmd.exe /d /s /c \"" + widen(command) + L"\"";
-		if (!CreateProcessW(cmd.c_str(), line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
-		                    nullptr, nullptr, &startup, &info))
+		auto start = [&](DWORD flags, Handle& process, Handle& thread) {
+			PROCESS_INFORMATION info{};
+			if (!CreateProcessW(cmd.c_str(), line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | flags,
+			                    nullptr, nullptr, &startup, &info))
+				return false;
+			process.reset(info.hProcess);
+			thread.reset(info.hThread);
+			return true;
+		};
+		Handle thread;
+		if (!start(0, process_, thread))
 			return GetLastError();
-		Handle thread(info.hThread);
-		process_.reset(info.hProcess);
 		job_.reset(CreateJobObjectW(nullptr, nullptr));
-		if (job_ && !AssignProcessToJobObject(job_.get(), process_.get()))
-			job_.reset();
+		if (job_ && !AssignProcessToJobObject(job_.get(), process_.get())) {
+			// pesh runs in a job itself (whatever started it put it there; not install-task.cmd's task nor WinPE)
+			// and the system can't nest jobs (Windows 7; 8 and later can): start the command outside pesh's job
+			// instead, if that job allows breakaway. Else no job: a cancel then stops only cmd.exe, not what it
+			// started.
+			Handle process, again;
+			if (start(CREATE_BREAKAWAY_FROM_JOB, process, again) && AssignProcessToJobObject(job_.get(), process.get())) {
+				TerminateProcess(process_.get(), ERROR_CANCELLED);  // the first one, still suspended
+				process_ = std::move(process);
+				thread = std::move(again);
+			} else {
+				if (process)
+					TerminateProcess(process.get(), ERROR_CANCELLED);
+				job_.reset();
+			}
+		}
 		ResumeThread(thread.get());
 		pipe_ = std::move(read_end);
 		exited_ = false;

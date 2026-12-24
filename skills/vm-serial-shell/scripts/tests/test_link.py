@@ -37,6 +37,8 @@ class Text(io.StringIO):
 
 class LinkTests(unittest.TestCase):
     drop = flip = 0.0
+    transfer_size = 150_000
+    transfer_time = 60      # a deadline, not a speed test: generous, so a loaded machine doesn't fail it
 
     def setUp(self):
         self.sock, self.guest, self.relays = connected_pair(self.drop, self.flip)
@@ -75,14 +77,14 @@ class LinkTests(unittest.TestCase):
             self.assertEqual(self.run_command(f'echo {i}'), (0, f'{i}\r\n'))
 
     def test_transfers(self):
-        data = os.urandom(150_000)
+        data = os.urandom(self.transfer_size)
         local = os.path.join(self.tmp.name, 'up.bin')
         back = os.path.join(self.tmp.name, 'down.bin')
         with open(local, 'wb') as f:
             f.write(data)
-        self.assertEqual(operations.put_file(self.link, local, r'X:\f.bin', soon(60)), len(data))
+        self.assertEqual(operations.put_file(self.link, local, r'X:\f.bin', soon(self.transfer_time)), len(data))
         self.assertEqual(self.guest.files[r'X:\f.bin'], data)
-        self.assertEqual(operations.get_file(self.link, r'X:\f.bin', back, soon(60)), len(data))
+        self.assertEqual(operations.get_file(self.link, r'X:\f.bin', back, soon(self.transfer_time)), len(data))
         with open(back, 'rb') as f:
             self.assertEqual(f.read(), data)
         self.assertFalse(os.path.exists(back + '.vmsh-part'))
@@ -127,6 +129,10 @@ class LossyLinkTests(LinkTests):
     through whole, so this also tests that frames get smaller."""
     drop = 0.0005
     flip = 0.0005
+    # about a quarter of the small frames get lost, and each loss waits out a retransmission timeout: 150 KB took
+    # 56-114 s per test here. 40 KB still needs many resends and shrunk frames, in a fraction of the time.
+    transfer_size = 40_000
+    transfer_time = 120
 
     def test_lossy_line_was_lossy(self):
         self.run_command('spew 50000')

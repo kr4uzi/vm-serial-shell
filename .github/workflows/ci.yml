@@ -18,7 +18,10 @@ jobs:
       - name: Host tests (vmsh.py)
         run: python3 -I -m unittest discover -s skills/vm-serial-shell/scripts/tests -v
       - name: Guest unit test and builds
+        # Ubuntu's mingw-w64 targets msvcrt.dll; build.py refuses a UCRT toolchain and checks the imports itself
         run: python3 -I skills/vm-serial-shell/guest/build.py --test --out dist
+      - name: Windows 7 check (no UCRT, no function Windows 7 SP1 lacks)
+        run: python3 -I skills/vm-serial-shell/guest/pecheck.py dist/x64/pesh.exe dist/x86/pesh.exe
       - name: Collect binaries
         run: |
           mkdir -p release
