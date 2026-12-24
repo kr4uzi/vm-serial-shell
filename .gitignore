@@ -1,0 +1,5 @@
+__pycache__/
+skills/vm-serial-shell/guest/bin/
+skills/vm-serial-shell/guest/tests/link_test
+dist/
+release/

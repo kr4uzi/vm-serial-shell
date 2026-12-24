@@ -1,0 +1,36 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['vm-serial-shell--v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
+      - name: Host tests (vmsh.py)
+        run: python3 -I -m unittest discover -s skills/vm-serial-shell/scripts/tests -v
+      - name: Guest unit test and builds
+        run: python3 -I skills/vm-serial-shell/guest/build.py --test --out dist
+      - name: Collect binaries
+        run: |
+          mkdir -p release
+          cp dist/x64/pesh.exe release/pesh-x64.exe
+          cp dist/x86/pesh.exe release/pesh-x86.exe
+          (cd release && sha256sum pesh-x64.exe pesh-x86.exe > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pesh
+          path: release/
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --title "$GITHUB_REF_NAME" --generate-notes

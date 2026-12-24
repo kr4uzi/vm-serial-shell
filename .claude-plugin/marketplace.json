@@ -1,0 +1,12 @@
+{
+  "name": "vm-serial-shell",
+  "owner": { "name": "kr4uzi", "url": "https://github.com/kr4uzi" },
+  "plugins": [
+    {
+      "name": "vm-serial-shell",
+      "source": "./",
+      "description": "A command channel into Windows VMs (WinPE/WinRE or full Windows) over an emulated serial port, for Parallels Desktop and QEMU.",
+      "version": "1.0.0"
+    }
+  ]
+}
