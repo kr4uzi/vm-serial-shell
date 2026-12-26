@@ -2,8 +2,7 @@
 """Downloads the prebuilt pesh.exe (x64 and x86) of a GitHub release into bin/, and checks them against the
 release's SHA256SUMS.
 
-  python3 -I fetch.py               the release that matches this plugin's version (.claude-plugin/plugin.json),
-                                    or the latest release if the version is unknown
+  python3 -I fetch.py               the matching plugin release, or the latest release for a standalone skill
   python3 -I fetch.py --tag TAG     a given release, e.g. vm-serial-shell--v1.0.0
 
 The binaries are built by the repository's GitHub Actions workflow from guest/src (see build.py to build them
@@ -16,11 +15,16 @@ ASSETS = {'x64': 'pesh-x64.exe', 'x86': 'pesh-x86.exe'}
 
 
 def plugin_version():
-    manifest = HERE.parents[2] / '.claude-plugin' / 'plugin.json'
-    try:
-        return json.loads(manifest.read_text())['version']
-    except (OSError, KeyError, ValueError):
-        return None
+    root = HERE.parents[2]  # skills/vm-serial-shell/guest
+    for directory in (root, root / '.codex-plugin', root / '.claude-plugin'):
+        try:
+            manifest = json.loads((directory / 'plugin.json').read_text(encoding='utf-8'))
+            version = manifest['version']
+            if manifest['name'] == 'vm-serial-shell' and isinstance(version, str) and version.strip():
+                return version.strip()
+        except (OSError, KeyError, TypeError, ValueError):
+            continue
+    return None
 
 
 def get(url):

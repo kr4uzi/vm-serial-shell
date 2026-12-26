@@ -15,8 +15,12 @@ Two programs, our own code (no third-party binaries):
 The protocol is framed, checksummed and acknowledged (`references/protocol.md`), because emulated serial ports
 have no flow control: Parallels drops what overflows. A lost or damaged frame is sent again; nothing gets lost.
 
-`$SKILL` below is this skill's base directory (where this SKILL.md is; as a plugin, inside
-`~/.claude/plugins/`).
+Run the host commands in a local session on the Mac or Linux machine with access to the VM's serial socket.
+Installing the plugin in a cloud chat alone gives it no access to that socket. If the host is unavailable,
+give the user the commands to run there. Keep the socket private because guest commands can run as SYSTEM.
+
+Set `SKILL` to the absolute directory containing **this** `SKILL.md` from the active skill's path. In a checkout
+it's `skills/vm-serial-shell` under the repository root. An installed plugin can be elsewhere.
 ```
 $SKILL/scripts/vmsh.py           host tool (package: scripts/vmshlib/, tests: scripts/tests/)
 $SKILL/guest/bin/x64/pesh.exe    guest agent for 64-bit Windows/WinPE
@@ -29,14 +33,17 @@ $SKILL/guest/pecheck.py, win7/   checks that a pesh.exe loads on Windows 7 (impo
 $SKILL/references/protocol.md    wire protocol: read only to change it or write another client
 ```
 
-**The guest binaries are not in the repository.** If `$SKILL/guest/bin/` is missing, get them first:
+**The guest binaries are not in the repository.** If the guest already runs pesh, skip this step.
+To set up a new guest, get the binaries with
 `python3 -I "$SKILL/guest/fetch.py"` (from the GitHub release, checksum-verified; built there by GitHub Actions from
 `guest/src`), or build them with `python3 -I "$SKILL/guest/build.py"` (needs an msvcrt mingw-w64, see
-"Changing or rebuilding pesh"; Homebrew's targets the UCRT and is refused).
+"Changing or rebuilding pesh"). If the installation is read-only, pass `--out "$PWD/pesh-bin"` to either script
+and use that directory in place of `$SKILL/guest/bin` below.
 
 ## Using it (the guest already runs pesh)
 ```sh
-V() { python3 -I "$SKILL/scripts/vmsh.py" <TARGET> "$@"; }
+TARGET='my-vm'                     # replace with the VM name or socket
+V() { python3 -I "$SKILL/scripts/vmsh.py" "$TARGET" "$@"; }
 V --wait --timeout 300                 # after power-on: waits (silently) until pesh is up, prints its info
 V 'dir X:\ & type X:\Windows\Temp\my.log'   # cmd.exe command line; output streams; exit code = the command's
 V --timeout 600 'X:\tools\long-job.exe /x'  # default timeout 120 s; 0 = none
@@ -204,7 +211,7 @@ install-task.cmd C:\path\with\pesh.exe COM1
   2. Did pesh start? Take a screenshot (`prlctl capture VM --file x.png`; QEMU: QMP `screendump`) and check
      winpeshl.ini. WinPE 3.x (Windows 7, DaRT 7): start it through `start.cmd`, not `cmd.exe, /c start ...`
      (see above). `X:\Windows\System32\winpeshl.log` shows what winpeshl launched, with which command line.
-  3. Does the binary load at all? `python3 -I $SKILL/guest/pecheck.py $SKILL/guest/bin/*/pesh.exe`: a pesh that
+  3. Does the binary load at all? `python3 -I "$SKILL/guest/pecheck.py" "$SKILL"/guest/bin/*/pesh.exe`: a pesh that
      imports the Universal CRT (`api-ms-win-crt-*.dll`, e.g. built with Homebrew's mingw-w64) doesn't start on
      Windows 7 or WinPE 3.x, and nothing tells you so on the serial port.
   4. Is another client connected? Only one is served; a second one hangs. Stop the other vmsh.
@@ -231,8 +238,8 @@ install-task.cmd C:\path\with\pesh.exe COM1
 
 ## Changing or rebuilding pesh
 ```sh
-python3 -I $SKILL/guest/build.py --test     # host unit test of frame/link + both mingw builds into guest/bin/
-python3 -I -m unittest discover -s $SKILL/scripts/tests   # host side, against a fake guest, also on a lossy line
+python3 -I "$SKILL/guest/build.py" --test     # host unit test of frame/link + both mingw builds into guest/bin/
+python3 -I -m unittest discover -s "$SKILL/scripts/tests"   # host side, against a fake guest, also on a lossy line
 ```
 **Toolchain:** the binaries must use `msvcrt.dll`, not the Universal CRT, or they don't start on Windows 7 and
 WinPE 3.x. build.py takes the first msvcrt toolchain of `--toolchain DIR`, the llvm-mingw in its cache

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "vm-serial-shell",
+  "version": "1.1.0",
+  "description": "Run commands and copy files over the serial port of a Windows, WinPE or WinRE VM in Parallels Desktop or QEMU.",
+  "author": { "name": "kr4uzi", "url": "https://github.com/kr4uzi" },
+  "repository": "https://github.com/kr4uzi/vm-serial-shell",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "VM Serial Shell",
+        "shortDescription": "Work with offline Windows VMs",
+        "longDescription": "Run cmd.exe commands, read logs and transfer files in Windows, WinPE and WinRE guests. Requires a local macOS or Linux session with access to the VM's serial socket and pesh.exe in the guest.",
+        "developerName": "kr4uzi",
+        "category": "Developer Tools",
+        "defaultPrompt": [
+          "Help me set up a serial port for my WinPE VM in QEMU.",
+          "Check whether my Windows VM is ready and report its Windows version."
+        ]
+      }
+    }
+  }
+}
