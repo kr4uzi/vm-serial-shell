@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM Serial Shell"
+  short_description: "Run commands and transfer files over a Windows VM's serial port"
+  default_prompt: "Use $vm-serial-shell to check whether my VM is ready and run ver in the guest."
